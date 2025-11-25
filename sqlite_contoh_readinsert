@@ -1,0 +1,321 @@
+import sqlite3
+import tkinter as tk
+import tkinter.messagebox as msg
+from tkinter import ttk
+
+
+def koneksi():
+    con = sqlite3.connect("tutorial.db")
+    return con
+
+def create_tables():
+    con = koneksi()
+    cur = con.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS students (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            age INTEGER
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS nilai_siswa (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nama_siswa TEXT NOT NULL,
+            biologi INTEGER NOT NULL,
+            fisika INTEGER NOT NULL,
+            inggris INTEGER NOT NULL,
+            prediksi_fakultas TEXT NOT NULL
+        )
+    """)
+    con.commit()
+    con.close()
+
+def update_nilai(id: int, nama_siswa: str, biologi: int, fisika: int, inggris: int):
+    max_val = max(biologi, fisika, inggris)
+    if biologi == max_val:
+        prediksi = "Kedokteran"
+    elif fisika == max_val:
+        prediksi = "Teknik"
+    else:
+        prediksi = "Bahasa"
+    
+    con = koneksi()
+    cur = con.cursor()
+    cur.execute(
+        "UPDATE nilai_siswa SET nama_siswa=?, biologi=?, fisika=?, inggris=?, prediksi_fakultas=? WHERE id=?",
+        (nama_siswa, biologi, fisika, inggris, prediksi, id)
+    )
+    con.commit()
+    con.close()
+
+def delete_nilai(id: int):
+    con = koneksi()
+    cur = con.cursor()
+    cur.execute("DELETE FROM nilai_siswa WHERE id=?", (id,))
+    con.commit()
+    con.close()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS nilai_siswa (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nama_siswa TEXT NOT NULL,
+            biologi INTEGER NOT NULL,
+            fisika INTEGER NOT NULL,
+            inggris INTEGER NOT NULL,
+            prediksi_fakultas TEXT NOT NULL
+        )
+    """)
+    con.commit()
+    con.close()
+
+def insertsiswa(name: str, age: int):
+    con = koneksi()
+    cur = con.cursor()
+    cur.execute("INSERT INTO students (name, age) VALUES (?, ?)", (name, age))
+    con.commit()
+    rowid = cur.lastrowid
+    con.close()
+    return rowid
+
+def readsiswa():
+    con = koneksi()
+    cur = con.cursor()
+    cur.execute("SELECT id, name, age FROM students ORDER BY id")
+    rows = cur.fetchall()
+    con.close()
+    return rows
+
+def insert_nilai(nama_siswa: str, biologi: int, fisika: int, inggris: int):
+    # Tentukan prediksi sesuai nilai tertinggi.
+    # Jika ada tie, prioritas: Biologi -> Fisika -> Inggris
+    max_val = max(biologi, fisika, inggris)
+    if biologi == max_val:
+        prediksi = "Kedokteran"
+    elif fisika == max_val:
+        prediksi = "Teknik"
+    else:
+        prediksi = "Bahasa"
+
+    con = koneksi()
+    cur = con.cursor()
+    cur.execute(
+        "INSERT INTO nilai_siswa (nama_siswa, biologi, fisika, inggris, prediksi_fakultas) VALUES (?, ?, ?, ?, ?)",
+        (nama_siswa, biologi, fisika, inggris, prediksi)
+    )
+    con.commit()
+    rowid = cur.lastrowid
+    con.close()
+    return rowid
+
+def read_nilai():
+    con = koneksi()
+    cur = con.cursor()
+    cur.execute("SELECT id, nama_siswa, biologi, fisika, inggris, prediksi_fakultas FROM nilai_siswa ORDER BY id")
+    rows = cur.fetchall()
+    con.close()
+    return rows
+
+
+create_tables()
+
+class Mahasiswa(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Insert dan Read Data Mahasiswa + Nilai")
+        self.geometry("760x620")
+        self.configure(bg="#f0f2f5")
+
+        frm = tk.Frame(self, bg="#ffffff", padx=12, pady=12)
+        frm.pack(padx=16, pady=12, fill="x")
+
+        # --- Student inputs ---
+        tk.Label(frm, text="Nama (Students):", bg="#ffffff").grid(row=0, column=0, sticky="w")
+        self.ent_name = tk.Entry(frm, width=30)
+        self.ent_name.grid(row=0, column=1, sticky="w", padx=6, pady=6)
+
+        tk.Label(frm, text="Umur:", bg="#ffffff").grid(row=1, column=0, sticky="w")
+        self.ent_age = tk.Entry(frm, width=30)
+        self.ent_age.grid(row=1, column=1, sticky="w", padx=6, pady=6)
+
+        btn_frame = tk.Frame(frm, bg="#ffffff")
+        btn_frame.grid(row=2, column=0, columnspan=2, pady=(6,0))
+
+        self.btn_add = tk.Button(btn_frame, text="Tambah Student", width=15, command=self.insertdata)
+        self.btn_add.pack(side="left", padx=6)
+        self.btn_refresh = tk.Button(btn_frame, text="Refresh Students", width=15, command=self.read_students)
+        self.btn_refresh.pack(side="left", padx=6)
+
+        # --- Nilai inputs ---
+        sep = ttk.Separator(self, orient="horizontal")
+        sep.pack(fill="x", padx=16, pady=(6,6))
+
+        nilai_frame = tk.Frame(self, bg="#ffffff", padx=12, pady=12)
+        nilai_frame.pack(padx=16, pady=6, fill="x")
+
+        tk.Label(nilai_frame, text="Nama (Nilai):", bg="#ffffff").grid(row=0, column=0, sticky="w")
+        self.ent_nama_nilai = tk.Entry(nilai_frame, width=30)
+        self.ent_nama_nilai.grid(row=0, column=1, sticky="w", padx=6, pady=6)
+
+        tk.Label(nilai_frame, text="Biologi:", bg="#ffffff").grid(row=1, column=0, sticky="w")
+        self.ent_bio = tk.Entry(nilai_frame, width=10)
+        self.ent_bio.grid(row=1, column=1, sticky="w", padx=6, pady=6)
+
+        tk.Label(nilai_frame, text="Fisika:", bg="#ffffff").grid(row=2, column=0, sticky="w")
+        self.ent_fis = tk.Entry(nilai_frame, width=10)
+        self.ent_fis.grid(row=2, column=1, sticky="w", padx=6, pady=6)
+
+        tk.Label(nilai_frame, text="Inggris:", bg="#ffffff").grid(row=3, column=0, sticky="w")
+        self.ent_ing = tk.Entry(nilai_frame, width=10)
+        self.ent_ing.grid(row=3, column=1, sticky="w", padx=6, pady=6)
+
+        btn_nilai_frame = tk.Frame(nilai_frame, bg="#ffffff")
+        btn_nilai_frame.grid(row=4, column=0, columnspan=2, pady=(6,0))
+
+        self.btn_submit_nilai = tk.Button(btn_nilai_frame, text="Submit Nilai", width=15, command=self.submit_nilai)
+        self.btn_submit_nilai.pack(side="left", padx=6)
+        self.btn_refresh_nilai = tk.Button(btn_nilai_frame, text="Refresh Nilai", width=15, command=self.read_nilai_table)
+        self.btn_refresh_nilai.pack(side="left", padx=6)
+        self.btn_clear_nilai = tk.Button(btn_nilai_frame, text="Clear Inputs", width=15, command=self.clear_nilai_inputs)
+        self.btn_clear_nilai.pack(side="left", padx=6)
+
+        # --- Students tree ---
+        cols_students = ("id", "name", "age")
+        self.tree_students = ttk.Treeview(self, columns=cols_students, show="headings", height=6)
+        self.tree_students.heading("id", text="ID")
+        self.tree_students.column("id", width=50, anchor="center")
+        self.tree_students.heading("name", text="Nama")
+        self.tree_students.column("name", width=350)
+        self.tree_students.heading("age", text="Umur")
+        self.tree_students.column("age", width=80, anchor="center")
+        self.tree_students.pack(padx=16, pady=(6,6), fill="x")
+
+        self.tree_students.bind("<<TreeviewSelect>>", self.on_tree_select)
+
+        # --- Nilai tree ---
+        cols_nilai = ("id", "nama_siswa", "biologi", "fisika", "inggris", "prediksi")
+        self.tree_nilai = ttk.Treeview(self, columns=cols_nilai, show="headings", height=10)
+        self.tree_nilai.heading("id", text="ID")
+        self.tree_nilai.column("id", width=40, anchor="center")
+        self.tree_nilai.heading("nama_siswa", text="Nama Siswa")
+        self.tree_nilai.column("nama_siswa", width=240)
+        self.tree_nilai.heading("biologi", text="Biologi")
+        self.tree_nilai.column("biologi", width=80, anchor="center")
+        self.tree_nilai.heading("fisika", text="Fisika")
+        self.tree_nilai.column("fisika", width=80, anchor="center")
+        self.tree_nilai.heading("inggris", text="Inggris")
+        self.tree_nilai.column("inggris", width=80, anchor="center")
+        self.tree_nilai.heading("prediksi", text="Prediksi Fakultas")
+        self.tree_nilai.column("prediksi", width=140)
+        self.tree_nilai.pack(padx=16, pady=(6,12), fill="both", expand=True)
+
+        self.read_students()
+        self.read_nilai_table()
+
+    # --- Students methods ---
+    def clear_inputs(self):
+        self.ent_name.delete(0, tk.END)
+        self.ent_age.delete(0, tk.END)
+
+    def validate_inputs(self):
+        name = self.ent_name.get().strip()
+        age_str = self.ent_age.get().strip()
+        if not name or not age_str:
+            msg.showwarning("Peringatan", "Nama dan umur tidak boleh kosong.")
+            return None
+        try:
+            age = int(age_str)
+            if age < 0:
+                raise ValueError
+        except ValueError:
+            msg.showerror("Salah", "Umur harus bilangan bulat >= 0.")
+            return None
+        return name, age
+
+    def insertdata(self):
+        val = self.validate_inputs()
+        if not val:
+            return
+        name, age = val
+        try:
+            new_id = insertsiswa(name, age)
+            msg.showinfo("Sukses", f"Data student disimpan (id={new_id}).")
+            self.read_students()
+            self.clear_inputs()
+        except Exception as e:
+            msg.showerror("DB Error", str(e))
+
+    def on_tree_select(self, event):
+        sel = self.tree_students.selection()
+        if not sel:
+            return
+        item = self.tree_students.item(sel[0])
+        _, name, age = item["values"]
+        self.ent_name.delete(0, tk.END)
+        self.ent_age.delete(0, tk.END)
+        self.ent_name.insert(0, name)
+        self.ent_age.insert(0, str(age))
+
+    def read_students(self):
+        for row in self.tree_students.get_children():
+            self.tree_students.delete(row)
+        try:
+            rows = readsiswa()
+            for r in rows:
+                self.tree_students.insert("", tk.END, values=r)
+        except Exception as e:
+            msg.showerror("DB Error", str(e))
+
+    # --- Nilai methods ---
+    def clear_nilai_inputs(self):
+        self.ent_nama_nilai.delete(0, tk.END)
+        self.ent_bio.delete(0, tk.END)
+        self.ent_fis.delete(0, tk.END)
+        self.ent_ing.delete(0, tk.END)
+
+    def validate_nilai_inputs(self):
+        nama = self.ent_nama_nilai.get().strip()
+        bio_str = self.ent_bio.get().strip()
+        fis_str = self.ent_fis.get().strip()
+        ing_str = self.ent_ing.get().strip()
+        if not nama or not bio_str or not fis_str or not ing_str:
+            msg.showwarning("Peringatan", "Semua field nilai harus diisi.")
+            return None
+        try:
+            bio = int(bio_str)
+            fis = int(fis_str)
+            ing = int(ing_str)
+            for v in (bio, fis, ing):
+                if v < 0 or v > 100:
+                    raise ValueError
+        except ValueError:
+            msg.showerror("Salah", "Nilai harus bilangan bulat 0-100.")
+            return None
+        return nama, bio, fis, ing
+
+    def submit_nilai(self):
+        val = self.validate_nilai_inputs()
+        if not val:
+            return
+        nama, bio, fis, ing = val
+        try:
+            new_id = insert_nilai(nama, bio, fis, ing)
+            msg.showinfo("Sukses", f"Nilai disimpan (id={new_id}).")
+            self.read_nilai_table()
+            self.clear_nilai_inputs()
+        except Exception as e:
+            msg.showerror("DB Error", str(e))
+
+    def read_nilai_table(self):
+        for row in self.tree_nilai.get_children():
+            self.tree_nilai.delete(row)
+        try:
+            rows = read_nilai()
+            for r in rows:
+                self.tree_nilai.insert("", tk.END, values=r)
+        except Exception as e:
+            msg.showerror("DB Error", str(e))
+
+
+if __name__ == "__main__":
+    app = Mahasiswa()
+    app.mainloop()
